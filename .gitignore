@@ -1,0 +1,53 @@
+# Archivos temporales del sistema
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Dependencias de Node.js (si las usas en el futuro)
+node_modules/
+npm-debug.log*
+
+# Archivos de configuración de IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Archivos de respaldo
+*.bak
+*.tmp
+*~
+
+# Archivos de configuración sensibles
+credentials.json
+config.json
+.env
+
+# Carpetas de cache
+.cache/
+dist/
+build/
+
+# Archivos específicos de Windows
+*.exe
+*.msi
+*.lnk
+
+# Archivos específicos de Python (por si usas servidor Python)
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+ENV/
+
+# Coverage reports
+coverage/
+*.lcov

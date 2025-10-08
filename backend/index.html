@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Comparador de Cotizaciones — Corregido</title>
+
+  <!-- Librerías -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+
+  <style>
+    /* ====== Estilos base y cabecera ====== */
+    :root {
+      --primary:#2c5aa0; --primary-2:#1e3a8a; --accent:#3498db; --bg:#f4f6f9;
+      --danger:#e74c3c; --success:#27ae60; --warning:#f39c12; --muted:#7f8c8d;
+    }
+    *{box-sizing:border-box}
+    body{font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif; background:var(--bg); margin:0}
+    .container{max-width:1200px;margin:auto;background:#fff;padding:30px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+
+    .header{background:linear-gradient(135deg,#B22222 0%,#8B1A1A 100%);color:#fff;padding:15px 20px;position:relative;margin:0 0 30px}
+    .header-content{display:flex;align-items:center;justify-content:center;gap:15px}
+    .header img{width:50px;height:50px;border-radius:50%}
+    .header h1{margin:0;font-size:32px;text-shadow:2px 2px 4px rgba(0,0,0,.5)}
+    .header .subtitle{margin:5px 0 0;font-size:18px;opacity:.95;text-shadow:1px 1px 2px rgba(0,0,0,.3)}
+    .progress-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.25)}
+    .progress-fill{height:100%;background:#fff;width:0%}
+
+    h2{text-align:center;color:#2c3e50;margin-top:10px;border-bottom:2px solid var(--accent);padding-bottom:8px}
+    h3{color:#2c3e50;text-align:center}
+
+    .search-box{display:flex;gap:10px;margin-bottom:20px}
+    .search-box input{flex:1;padding:12px;border:1px solid #ccc;border-radius:6px;font-size:16px}
+    .search-box button{padding:12px 20px;background:var(--accent);color:#fff;border:0;border-radius:6px;font-size:16px;cursor:pointer}
+
+    .hidden{display:none}
+
+    /* ====== Indicadores compactos ====== */
+    .indicadores{display:flex;justify-content:space-around;margin:20px 0;flex-wrap:wrap}
+    .indicador{min-width:200px;width:30%;background:#f8f9fa;border-radius:8px;padding:15px;margin:10px;text-align:center}
+    .indicador h4{margin:0;color:#2c3e50}
+    .indicador .valor{font-size:24px;font-weight:700;color:var(--success)}
+
+    /* ====== Tarjetas de métricas ====== */
+    .metrics-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;margin:20px 0}
+    .metric-card{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);border-radius:12px;padding:20px;color:#fff;display:flex;align-items:center;gap:12px;box-shadow:0 4px 15px rgba(0,0,0,.1)}
+    .metric-icon{font-size:22px}
+    .metric-label{font-size:12px;opacity:.9}
+    .metric-value{font-size:18px;font-weight:700}
+
+    /* ====== Gráfica ====== */
+    .chart-container{position:relative;height:380px;margin:30px 0}
+
+    /* ====== Tabla ====== */
+    table{width:100%;border-collapse:collapse;margin:20px 0}
+    th,td{padding:10px;border-bottom:1px solid #eee;text-align:left;position:relative}
+  th{background:#f8f9fa;color:#555;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}
+
+    .filter-sort{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;gap:6px}
+    .filter-btn-pro,.sort-btn-pro{width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;font-size:12px;cursor:pointer;color:#fff}
+    .filter-btn-pro{background:linear-gradient(135deg,#667eea,#764ba2)}
+    .sort-btn-pro{background:linear-gradient(135deg,#4facfe,#00f2fe)}
+
+    /* ====== Botones de exportación (con iconos) ====== */
+    .export-buttons{display:flex;justify-content:center;gap:15px;flex-wrap:wrap;margin:40px 0 10px}
+    .btn-image-professional{background:transparent;border:0;border-radius:8px;padding:6px;cursor:pointer}
+    .btn-image-professional:hover{transform:translateY(-2px);box-shadow:0 4px 15px rgba(0,0,0,.18)}
+    .btn-icon{height:40px;width:auto;display:block}
+
+    /* ====== Panel admin ====== */
+    .admin-access{position:fixed;right:20px;bottom:20px;width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;background:linear-gradient(135deg,var(--danger),#c0392b);box-shadow:0 4px 15px rgba(231,76,60,.4);z-index:1001}
+  .admin-panel{position:fixed;inset:0;background:rgba(0,0,0,.75);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);z-index:2000;display:none}
+  .text-center{ text-align:center; }
+  .text-muted{ color:#555; }
+    .admin-header{background:linear-gradient(135deg,#2c3e50,#34495e);color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid var(--danger)}
+    .admin-title{display:flex;align-items:center;gap:12px}
+    .admin-logo{height:40px;border-radius:50%}
+    .btn-close-admin{background:var(--danger);color:#fff;border:0;width:40px;height:40px;border-radius:50%;font-weight:700;cursor:pointer}
+    .admin-content{background:#fff;height:calc(100vh - 80px);overflow:auto;display:flex;flex-direction:column}
+    .admin-nav{display:flex;gap:10px;flex-wrap:wrap;background:#ecf0f1;padding:12px 15px;border-bottom:1px solid #bdc3c7}
+    .admin-nav-btn{background:#fff;border:1px solid #bdc3c7;border-radius:6px;padding:10px 16px;cursor:pointer}
+    .admin-nav-btn.active{background:var(--primary);border-color:var(--primary);color:#fff}
+    .admin-section{padding:20px}
+
+    /* ====== Modal simple (para preview) ====== */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:2200}
+    .modal-content{background:#fff;border-radius:10px;padding:16px;max-width:1000px;width:90%;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .modal-header{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid #eee}
+    .modal-body{padding-top:10px}
+
+    /* ====== WhatsApp flotante ====== */
+    .whatsapp-fixed{position:fixed;top:20px;right:20px;width:50px;height:50px;border-radius:50%;background:#25d366;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 15px rgba(37,211,102,.4);z-index:1000}
+
+    @media (max-width:768px){
+      .indicadores{flex-direction:column;align-items:stretch}
+      .indicador{width:100%}
+    }
+  </style>
+</head>
+<body>
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-content">
+      <img src="https://i.imgur.com/DnV7x36.png" alt="Hospital del Móvil" />
+      <div>
+        <h1>Hospital del Móvil</h1>
+        <p class="subtitle">Cotizador de Refacciones</p>
+      </div>
+    </div>
+    <div class="progress-bar"><div id="progressBar" class="progress-fill"></div></div>
+  </div>
+
+  <div class="container">
+    <!-- BUSCADOR -->
+    <div class="search-box">
+      <input id="cotizacionId" type="text" placeholder="Ej. COT-001" />
+      <button onclick="buscar()">Buscar</button>
+    </div>
+
+    <div id="output"></div>
+
+    <!-- RESULTADOS AUTOMÁTICOS -->
+    <div id="resultados-automaticos" class="hidden">
+      <div id="cotizacion-info" class="hidden"></div>
+      <h2>📊 Resultados Automáticos</h2>
+  <p class="text-center text-muted">Comparativa de precios de refacciones y dispositivos</p>
+
+      <div class="indicadores">
+        <div class="indicador">
+          <h4>vs. Dispositivo Nuevo</h4>
+          <div id="vs-nuevo" class="valor">-</div>
+        </div>
+        <div class="indicador">
+          <h4>vs. Dispositivo Usado</h4>
+          <div id="vs-usado" class="valor">-</div>
+        </div>
+        <div class="indicador">
+          <h4>Costo como % del Nuevo</h4>
+          <div id="porcentaje-nuevo" class="valor">-</div>
+        </div>
+      </div>
+
+      <div class="chart-container"><canvas id="graficaCotizaciones"></canvas></div>
+
+      <div class="metrics-cards">
+        <div class="metric-card"><div class="metric-icon">💰</div><div><span class="metric-label">Precio Promedio</span><div id="precio-promedio" class="metric-value">-</div></div></div>
+        <div class="metric-card"><div class="metric-icon">📊</div><div><span class="metric-label">Ahorro vs Promedio</span><div id="ahorro-vs-promedio" class="metric-value">-</div></div></div>
+        <div class="metric-card"><div class="metric-icon">⚡</div><div><span class="metric-label">Mejor Oferta</span><div id="mejor-precio" class="metric-value">-</div></div></div>
+        <div class="metric-card"><div class="metric-icon">🚚</div><div><span class="metric-label">Entrega Más Rápida</span><div id="entrega-rapida" class="metric-value">-</div></div></div>
+      </div>
+
+      <h3>📋 Detalles de Cotizaciones</h3>
+      <table id="tabla-resultados">
+        <thead>
+          <tr>
+            <th>Plataforma <span class="filter-sort"><span class="filter-btn-pro" onclick="filtrarColumna('plataforma')">⚡</span><span class="sort-btn-pro" onclick="ordenarColumna('plataforma')">⇅</span></span></th>
+            <th>Producto <span class="filter-sort"><span class="filter-btn-pro" onclick="filtrarColumna('producto')">⚡</span><span class="sort-btn-pro" onclick="ordenarColumna('producto')">⇅</span></span></th>
+            <th>Precio (MXN) <span class="filter-sort"><span class="filter-btn-pro" onclick="filtrarColumna('precio')">⚡</span><span class="sort-btn-pro" onclick="ordenarColumna('precio')">⇅</span></span></th>
+            <th>Envío <span class="filter-sort"><span class="filter-btn-pro" onclick="filtrarColumna('envio')">⚡</span><span class="sort-btn-pro" onclick="ordenarColumna('envio')">⇅</span></span></th>
+            <th>Entrega <span class="filter-sort"><span class="filter-btn-pro" onclick="filtrarColumna('entrega')">⚡</span><span class="sort-btn-pro" onclick="ordenarColumna('entrega')">⇅</span></span></th>
+            <th>Calif. <span class="filter-sort"><span class="filter-btn-pro" onclick="filtrarColumna('calificacion')">⚡</span><span class="sort-btn-pro" onclick="ordenarColumna('calificacion')">⇅</span></span></th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-body"></tbody>
+      </table>
+
+      <!-- Botones de exportación -->
+      <div class="export-buttons">
+        <button class="btn-image-professional" onclick="exportarComoImagen()"><img class="btn-icon" src="https://i.imgur.com/Drnijys.png" alt="Descargar JPG" /></button>
+        <button class="btn-image-professional" onclick="exportarHTML()"><img class="btn-icon" src="https://i.imgur.com/PWWBBfT.png" alt="Descargar HTML" /></button>
+        <button class="btn-image-professional" onclick="exportarPDF()"><img class="btn-icon" src="https://i.imgur.com/0OjgJ00.png" alt="Descargar PDF" /></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel de Administrador (mínimo viable) -->
+  <div id="admin-panel" class="admin-panel">
+    <div class="admin-header">
+      <div class="admin-title"><img class="admin-logo" src="https://i.imgur.com/DnV7x36.png" alt="Hospital del Móvil" /><h2>Panel de Administrador</h2></div>
+      <button class="btn-close-admin" onclick="cerrarPanelAdmin()">✕</button>
+    </div>
+    <div class="admin-content">
+      <div class="admin-nav">
+        <button class="admin-nav-btn active" onclick="mostrarSeccionAdmin('proveedores')">👥 Proveedores</button>
+        <button class="admin-nav-btn" onclick="mostrarSeccionAdmin('directorio')">📋 Directorio</button>
+        <button class="admin-nav-btn" onclick="mostrarSeccionAdmin('estadisticas')">📊 Estadísticas</button>
+        <button class="admin-nav-btn" onclick="mostrarSeccionAdmin('config')">⚙️ Configuración</button>
+      </div>
+      <div id="admin-seccion" class="admin-section">
+  <p class="text-muted">Selecciona una sección para administrar el sistema.</p>
+      </div>
+    </div>
+  </div>
+  <div class="admin-access" title="Panel de Administrador" onclick="abrirPanelAdmin()">⚙️</div>
+
+  <!-- WhatsApp flotante -->
+  <div class="whatsapp-fixed" title="WhatsApp" onclick="openWhatsApp()">
+    <svg fill="currentColor" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884"/>
+    </svg>
+  </div>
+
+  <!-- Modal genérico -->
+  <div id="modal-preview-archivo" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modal-title">Vista Previa</h2>
+        <button class="btn-close-admin" onclick="cerrarModal('modal-preview-archivo')">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body">
+        <!-- Contenido dinámico -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== Utilidades ======
+    const $ = (sel,ctx=document)=>ctx.querySelector(sel);
+    const $$ = (sel,ctx=document)=>Array.from(ctx.querySelectorAll(sel));
+
+    // Progreso simple (decorativo)
+    let progress = 0; const bar = document.getElementById('progressBar');
+    function tick(){progress = (progress+2)%100; if(bar) bar.style.width = progress + '%';}
+    setInterval(tick, 250);
+
+    // Colores de plataformas
+    const COLORES_PLATAFORMAS = {
+      'Amazon': '#007bff',        // Azul
+      'MercadoLibre': '#fff100',  // Amarillo
+      'AliExpress': '#f12f2f',   // Rojo
+      'eBay': '#ffffff'          // Blanco
+    };
+
+  let datosActuales = [];
+  let datosOriginales = [];
+  let cotizacionActual = null;
+
+    // ====== Buscar ======
+    async function buscar(){
+      const id = $('#cotizacionId').value.trim();
+      if(!id){ 
+        $('#output').innerHTML = '<p style="color:#c0392b">Ingresa un ID de cotización.</p>'; 
+        return; 
+      }
+      
+      $('#output').innerHTML = '<div style="color:#27ae60;background:#d5f4e6;padding:10px;border-radius:5px">🔍 Buscando cotización: <strong>' + id + '</strong>...</div>';
+      
+      try {
+        // Buscar en la API real
+        const response = await fetch('/api/cotizaciones/' + id);
+        
+        if (!response.ok) {
+          throw new Error('HTTP error! status: ' + response.status);
+        }
+        
+        const data = await response.json();
+        
+        if (!data || data.length === 0) {
+          $('#output').innerHTML = '<div style="color:#e74c3c;background:#fdf2f2;padding:10px;border-radius:5px">❌ No se encontró la cotización: <strong>' + id + '</strong></div>';
+          // Mostrar cotizaciones disponibles
+          await mostrarCotizacionesDisponibles();
+          return;
+        }
+
+        cotizacionActual = data[0];
+        console.log('✅ Cotización encontrada:', cotizacionActual);
+        
+        // Convertir datos a formato para renderizado
+  datosActuales = convertirDatosParaRender(cotizacionActual);
+  datosOriginales = [...datosActuales];
+  renderResultados(datosActuales);
+        
+      } catch (error) {
+        console.error('❌ Error en búsqueda:', error);
+        $('#output').innerHTML = '<div style="color:#e74c3c;background:#fdf2f2;padding:10px;border-radius:5px">❌ Error al buscar: ' + error.message + '<br><small>Verifica que el servidor esté ejecutándose</small></div>';
+      }
+    }
+
+    // Función para mostrar cotizaciones disponibles
+    async function mostrarCotizacionesDisponibles() {
+      try {
+        const response = await fetch('/api/cotizaciones');
+        const cotizaciones = await response.json();
+        
+        if (cotizaciones.length === 0) {
+          $('#output').innerHTML += '<div style="color:#f39c12;background:#fef9e7;padding:10px;border-radius:5px;margin-top:10px">⚠️ No hay cotizaciones en la base de datos</div>';
+        } else {
+          let html = '<div style="background:#f8f9fa;padding:15px;border-radius:8px;margin-top:15px"><h4>📋 Cotizaciones Disponibles:</h4><ul>';
+          cotizaciones.slice(0, 5).forEach(cot => {
+            html += '<li><strong>' + cot.ID + '</strong> - ' + cot.Marca + ' ' + cot.Modelo + ' (' + cot.Pieza + ')</li>';
+          });
+          html += '</ul></div>';
+          $('#output').innerHTML += html;
+        }
+      } catch (error) {
+        console.error('Error obteniendo cotizaciones:', error);
+      }
+    }
+
+    // Convertir datos de Google Sheets al formato de renderizado
+    function convertirDatosParaRender(cotizacion) {
+      const datos = [];
+      
+      // Amazon
+      if (cotizacion.Amazon_Precio && cotizacion.Amazon_Tiempo) {
+        datos.push({
+          plataforma: 'Amazon',
+          producto: cotizacion.Pieza,
+          precio: parseFloat(cotizacion.Amazon_Precio) || 0,
+          envio: parseFloat(cotizacion.Amazon_Envio) || 0,
+          entrega: parseInt(cotizacion.Amazon_Tiempo) || 0,
+          calificacion: parseFloat(cotizacion.Amazon_Calificacion) || 0
+        });
+      }
+      
+      // MercadoLibre
+      if (cotizacion.ML_Precio && cotizacion.ML_Tiempo) {
+        datos.push({
+          plataforma: 'MercadoLibre',
+          producto: cotizacion.Pieza,
+          precio: parseFloat(cotizacion.ML_Precio) || 0,
+          envio: parseFloat(cotizacion.ML_Envio) || 0,
+          entrega: parseInt(cotizacion.ML_Tiempo) || 0,
+          calificacion: parseFloat(cotizacion.ML_Calificacion) || 0
+        });
+      }
+      
+      // AliExpress
+      if (cotizacion.AliExpress_Precio && cotizacion.AliExpress_Tiempo) {
+        datos.push({
+          plataforma: 'AliExpress',
+          producto: cotizacion.Pieza,
+          precio: parseFloat(cotizacion.AliExpress_Precio) || 0,
+          envio: parseFloat(cotizacion.AliExpress_Envio) || 0,
+          entrega: parseInt(cotizacion.AliExpress_Tiempo) || 0,
+          calificacion: parseFloat(cotizacion.AliExpress_Calificacion) || 0
+        });
+      }
+      
+      // eBay
+      if (cotizacion.eBay_Precio && cotizacion.eBay_Tiempo) {
+        datos.push({
+          plataforma: 'eBay',
+          producto: cotizacion.Pieza,
+          precio: parseFloat(cotizacion.eBay_Precio) || 0,
+          envio: parseFloat(cotizacion.eBay_Envio) || 0,
+          entrega: parseInt(cotizacion.eBay_Tiempo) || 0,
+          calificacion: parseFloat(cotizacion.eBay_Calificacion) || 0
+        });
+      }
+      
+      return datos;
+    }
+
+    // ====== Render ======
+    let chartRef = null;
+    function renderResultados(rows){
+      $('#resultados-automaticos').classList.remove('hidden');
+      $('#output').innerHTML = '';
+
+      const tbody = $('#tabla-body');
+      const resetIndicadores = () => {
+        ['precio-promedio','mejor-precio','ahorro-vs-promedio','entrega-rapida','vs-nuevo','vs-usado','porcentaje-nuevo'].forEach(id=>{
+          const el = document.getElementById(id);
+          if(el) el.textContent = '-';
+        });
+      };
+
+      if(!rows || rows.length === 0){
+        resetIndicadores();
+        if(tbody) tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:#7f8c8d">No hay resultados para mostrar.</td></tr>';
+        if(chartRef) chartRef.destroy();
+        const infoContainer = document.getElementById('cotizacion-info');
+        if(infoContainer){
+          infoContainer.innerHTML = '';
+          infoContainer.classList.add('hidden');
+        }
+        return;
+      }
+
+      // Indicadores básicos
+      const precios = rows.map(r=>r.precio + r.envio);
+      const promedio = precios.reduce((a,b)=>a+b,0)/precios.length;
+  const minimo = Math.min(...precios);
+
+      $('#precio-promedio').textContent = toMoney(promedio);
+      $('#mejor-precio').textContent = toMoney(minimo);
+      $('#ahorro-vs-promedio').textContent = `-${Math.round((1-minimo/promedio)*100)}%`;
+      $('#entrega-rapida').textContent = Math.min(...rows.map(r=>r.entrega)) + ' días';
+
+      // Supuestos para vs nuevo/usado (puedes conectar tus datos reales)
+      const precioNuevo = 6500, precioUsado = 4000;
+      $('#vs-nuevo').textContent = `-${Math.round((1-promedio/precioNuevo)*100)}%`;
+      $('#vs-usado').textContent = `-${Math.round((1-promedio/precioUsado)*100)}%`;
+      $('#porcentaje-nuevo').textContent = Math.round((promedio/precioNuevo)*100) + '%';
+
+      // Mostrar información de la cotización actual si existe
+      const infoContainer = document.getElementById('cotizacion-info');
+      if (infoContainer) {
+        if (cotizacionActual) {
+          infoContainer.innerHTML = `
+            <div style="background:#e8f4fd;padding:15px;border-radius:8px;margin-bottom:20px;border-left:4px solid #3498db">
+              <h4 style="margin:0 0 10px;color:#2c3e50">📋 Cotización: ${cotizacionActual.ID}</h4>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;font-size:14px">
+                <div><strong>🚗 Vehículo:</strong> ${cotizacionActual.Marca || '-'} ${cotizacionActual.Modelo || ''}</div>
+                <div><strong>🔧 Pieza:</strong> ${cotizacionActual.Pieza || '-'}</div>
+                <div><strong>👤 Cliente:</strong> ${cotizacionActual.Cliente || '-'}</div>
+                <div><strong>📅 Fecha:</strong> ${cotizacionActual.Fecha ? new Date(cotizacionActual.Fecha).toLocaleDateString('es-MX') : '-'}</div>
+              </div>
+            </div>
+          `;
+          infoContainer.classList.remove('hidden');
+        } else {
+          infoContainer.innerHTML = '';
+          infoContainer.classList.add('hidden');
+        }
+      }
+
+      // Tabla
+      tbody.innerHTML = '';
+      rows.forEach(r=>{
+        const color = COLORES_PLATAFORMAS[r.plataforma] || '#666';
+        const borderStyle = r.plataforma === 'eBay' ? 'border: 2px solid #333' : '';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${color};margin-right:8px;vertical-align:middle;${borderStyle}"></span>${r.plataforma}</td>
+          <td>${r.producto}</td>
+          <td>${toMoney(r.precio)}</td>
+          <td>${toMoney(r.envio)}</td>
+          <td>${r.entrega} días</td>
+          <td>${r.calificacion > 0 ? r.calificacion.toFixed(1) : 'N/A'}</td>
+          <td><button onclick="verDetalle(this)">Ver</button></td>`;
+        tbody.appendChild(tr);
+      });
+
+      // Gráfica Scatter Plot
+      const ctx = document.getElementById('graficaCotizaciones');
+      if(chartRef) chartRef.destroy();
+      
+      const datasets = rows.map(r => {
+        const color = COLORES_PLATAFORMAS[r.plataforma] || '#666';
+        return {
+          label: r.plataforma,
+          data: [{
+            x: r.entrega,
+            y: r.precio + r.envio
+          }],
+          backgroundColor: color,
+          borderColor: r.plataforma === 'eBay' ? '#333' : color,
+          borderWidth: r.plataforma === 'eBay' ? 2 : 1,
+          pointRadius: 8,
+          pointHoverRadius: 12
+        };
+      });
+      
+      chartRef = new Chart(ctx, {
+        type: 'scatter',
+        data: { datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            title: {
+              display: true,
+              text: cotizacionActual ? `Análisis: ${cotizacionActual.Marca} ${cotizacionActual.Modelo} - ${cotizacionActual.Pieza}` : 'Análisis de Cotizaciones',
+              font: { size: 16, weight: 'bold' }
+            },
+            legend: {
+              position: 'top',
+              labels: {
+                usePointStyle: true,
+                padding: 20
+              }
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return `${context.dataset.label}: ${context.parsed.x} días - ${toMoney(context.parsed.y)}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              title: {
+                display: true,
+                text: 'Días de Entrega',
+                font: { size: 14, weight: 'bold' }
+              },
+              min: 0
+            },
+            y: {
+              title: {
+                display: true,
+                text: 'Precio Total (MXN)',
+                font: { size: 14, weight: 'bold' }
+              },
+              min: 0,
+              ticks: {
+                callback: function(value) {
+                  return toMoney(value);
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function toMoney(n){return n.toLocaleString('es-MX',{style:'currency',currency:'MXN'});}    
+
+    // ====== Filtros & Ordenamiento mínimos ======
+    function ordenarColumna(key){
+      if(!datosActuales.length){
+        alert('Primero realiza una búsqueda para ordenar.');
+        return;
+      }
+      const sorted = [...datosActuales].sort((a,b)=>{
+        const av = a[key], bv = b[key];
+        if(typeof av === 'number' && typeof bv === 'number') return av - bv;
+        return String(av).localeCompare(String(bv),'es');
+      });
+      datosActuales = sorted;
+      renderResultados(datosActuales);
+    }
+
+    function filtrarColumna(key){
+      if(!datosOriginales.length){
+        alert('No hay datos para filtrar todavía.');
+        return;
+      }
+      const q = prompt('Filtrar por (coincidencia incluye):', '');
+      if(q===null) return;
+      const criterio = q.trim().toLowerCase();
+      const base = [...datosOriginales];
+      const filtered = criterio === ''
+        ? base
+        : base.filter(r=>String(r[key] ?? '').toLowerCase().includes(criterio));
+      datosActuales = filtered;
+      renderResultados(datosActuales);
+    }
+
+    // ====== Acciones ======
+    async function exportarComoImagen(){
+      const target = document.querySelector('#resultados-automaticos');
+      const canvas = await html2canvas(target,{scale:2});
+      const link = document.createElement('a');
+      link.download = 'cotizacion.jpg';
+      link.href = canvas.toDataURL('image/jpeg',0.92);
+      link.click();
+    }
+
+    function exportarHTML(){
+      const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Export - Cotización</title></head><body>${document.querySelector('#resultados-automaticos').outerHTML}</body></html>`;
+      const blob = new Blob([html],{type:'text/html'});
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'cotizacion.html';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    async function exportarPDF(){
+      const { jsPDF } = window.jspdf;
+      const el = document.querySelector('#resultados-automaticos');
+      const canvas = await html2canvas(el,{scale:2});
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('p','mm','a4');
+      const pageW = 210, pageH = 297;
+      const imgW = pageW - 20; // márgenes
+      const imgH = canvas.height * imgW / canvas.width;
+      let y = 10;
+      if(imgH <= pageH - 20){
+        pdf.addImage(imgData,'PNG',10,y,imgW,imgH,'','FAST');
+      }else{
+        let remaining = imgH; let srcY = 0; const pxPerMm = canvas.width / imgW;
+        while(remaining > 0){
+          const sliceH_mm = Math.min(pageH - 20, remaining);
+          const sliceH_px = sliceH_mm * pxPerMm;
+          const sliceCanvas = document.createElement('canvas');
+          sliceCanvas.width = canvas.width; sliceCanvas.height = sliceH_px;
+          const sctx = sliceCanvas.getContext('2d');
+          sctx.drawImage(canvas,0,srcY,canvas.width,sliceH_px,0,0,canvas.width,sliceH_px);
+          const sliceData = sliceCanvas.toDataURL('image/png');
+          pdf.addImage(sliceData,'PNG',10,10,imgW,sliceH_mm,'','FAST');
+          remaining -= sliceH_mm; srcY += sliceH_px;
+          if(remaining>0) pdf.addPage();
+        }
+      }
+      pdf.save('cotizacion.pdf');
+    }
+
+    function verDetalle(btn){
+      const tr = btn.closest('tr');
+      const celdas = Array.from(tr.children).map(td=>td.textContent);
+      const body = $('#modal-body');
+      body.innerHTML = `<table style="width:100%"><tbody>${celdas.map((v,i)=>`<tr><th style="text-align:left;padding:6px 8px;background:#f8f9fa">Campo ${i+1}</th><td style="padding:6px 8px">${v}</td></tr>`).join('')}</tbody></table>`;
+      abrirModal('modal-preview-archivo');
+    }
+
+    function abrirModal(id){ const m = document.getElementById(id); if(m) m.style.display='flex'; }
+    function cerrarModal(id){ const m = document.getElementById(id); if(m) m.style.display='none'; }
+
+    // ====== Panel admin (placeholder) ======
+    function abrirPanelAdmin(){ $('#admin-panel').style.display='block'; }
+    function cerrarPanelAdmin(){ $('#admin-panel').style.display='none'; }
+    function mostrarSeccionAdmin(seccion){
+      const cont = $('#admin-seccion');
+      cont.innerHTML = `<h3 style="margin:0 0 10px">${seccion.toUpperCase()}</h3><p style="color:#555">(Pendiente de implementar)</p>`;
+      $$('.admin-nav-btn').forEach(b=>b.classList.toggle('active', b.textContent.toLowerCase().includes(seccion)));
+    }
+
+    // ====== WhatsApp ======
+    function openWhatsApp(){
+      const text = encodeURIComponent('Hola, me interesa esta cotización.');
+      window.open(`https://wa.me/?text=${text}`,'_blank');
+    }
+  </script>
+</body>
+</html>

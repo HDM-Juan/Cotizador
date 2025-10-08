@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hospital del Móvil - Cotizador de Refacciones</title>
+  
+  <!-- CDN Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+
+  <style>
+    :root {
+      --accent: #b22222;
+      --success: #27ae60;
+      --danger: #e74c3c;
+      --warning: #f39c12;
+      --white: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f8fafc;
+      margin: 0;
+      padding: 0;
+      color: #1f2937;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: auto;
+      background: #fff;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+
+    .header {
+      background: linear-gradient(135deg, #b22222 0%, #8b1a1a 100%);
+      color: #fff;
+      padding: 15px 20px;
+      position: relative;
+      margin: 0 0 30px;
+    }
+
+    .header-content {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 15px;
+    }
+
+    .header-logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.18);
+      padding: 8px;
+    }
+
+    .header-logo img {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      display: block;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 32px;
+      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    .header .subtitle {
+      margin: 5px 0 0;
+      font-size: 18px;
+      opacity: 0.95;
+      text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    .progress-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: #fff;
+      width: 0%;
+    }
+
+    .search-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .search-section h2 {
+      margin: 0;
+      width: 100%;
+      max-width: 640px;
+      text-align: center;
+      color: #2c3e50;
+      border-bottom: 2px solid var(--accent);
+      padding-bottom: 8px;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      justify-content: center;
+      width: 100%;
+      max-width: 540px;
+    }
+
+    .search-box input {
+      flex: 1;
+      padding: 12px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 16px;
+      max-width: 340px;
+    }
+
+    .search-box button {
+      padding: 12px 20px;
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+      flex: 0 0 auto;
+    }
+
+    #output > .result,
+    #output > .success,
+    #output > .error,
+    #output > .result-card {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .result-card {
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 22px;
+      padding: 26px 28px;
+      box-shadow: 0 24px 52px rgba(37, 99, 235, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      color: #111827;
+      position: relative;
+      margin-bottom: 24px;
+    }
+
+    .result-card-header {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .result-card-title {
+      font-size: 26px;
+      font-weight: 800;
+      margin: 0;
+      color: #1f2937;
+      letter-spacing: -0.3px;
+    }
+
+    .result-card-subtitle {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 500;
+      color: rgba(55, 65, 81, 0.72);
+    }
+
+    .result-card-meta {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 20px;
+    }
+
+    .result-meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: rgba(249, 250, 251, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    .result-meta-label {
+      font-size: 11px;
+      letter-spacing: 0.6px;
+      color: rgba(71, 85, 105, 0.75);
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .result-meta-value {
+      font-size: 16px;
+      font-weight: 600;
+      color: #1f2937;
+    }
+
+    .result-card-notes {
+      position: relative;
+      padding: 18px 20px;
+      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.04);
+      border: 1px dashed rgba(15, 23, 42, 0.12);
+      color: #111827;
+    }
+
+    .result-card-notes-label {
+      display: inline-block;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: rgba(71, 85, 105, 0.78);
+    }
+
+    .result-card-notes p {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .analysis-card {
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      border-radius: 26px;
+      padding: 30px;
+      box-shadow: 0 28px 60px rgba(37, 99, 235, 0.15);
+      display: flex;
+      flex-direction: column;
+      gap: 26px;
+      max-width: 1040px;
+      margin: 0 auto 32px;
+      position: relative;
+    }
+
+    .analysis-card-header {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .analysis-card-heading {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 100%;
+    }
+
+    .analysis-card-kicker {
+      font-size: 12px;
+      letter-spacing: 0.65px;
+      text-transform: uppercase;
+      font-weight: 700;
+      color: rgba(71, 85, 105, 0.75);
+    }
+
+    .analysis-card-title {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 800;
+      color: #1f2937;
+      letter-spacing: -0.25px;
+    }
+
+    .analysis-card-description {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.6;
+      color: rgba(31, 41, 55, 0.78);
+      background: rgba(15, 23, 42, 0.04);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 18px;
+      padding: 16px 18px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    }
+
+    .analysis-card-body {
+      position: relative;
+      padding-top: 20px;
+      border-top: 1px solid rgba(148, 163, 184, 0.24);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .analysis-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 20px;
+    }
+
+    .analysis-stat {
+      background: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 18px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    .analysis-stat-label {
+      font-size: 11px;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      font-weight: 700;
+      color: rgba(71, 85, 105, 0.75);
+    }
+
+    .analysis-stat-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: #1f2937;
+    }
+
+    .analysis-highlight {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #ffffff;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 20px;
+      padding: 20px 22px;
+      box-shadow: 0 18px 42px rgba(15, 23, 42, 0.08);
+    }
+
+    .analysis-highlight-title {
+      font-size: 13px;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      font-weight: 700;
+      color: rgba(71, 85, 105, 0.8);
+    }
+
+    .analysis-highlight-body {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .analysis-highlight-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .analysis-highlight-detail {
+      font-size: 14px;
+      color: rgba(55, 65, 81, 0.75);
+    }
+
+    .success,
+    .error {
+      text-align: center;
+      padding: 16px 20px;
+      border-radius: 12px;
+      font-weight: 600;
+    }
+
+    .success {
+      background: rgba(39, 174, 96, 0.12);
+      color: #196f3d;
+    }
+
+    .error {
+      background: rgba(178, 34, 34, 0.12);
+      color: #8b1a1a;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .metrics-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 18px;
+      margin: 28px auto;
+      max-width: 920px;
+    }
+
+    .metric-card {
+      background: linear-gradient(135deg, #b22222 0%, #8b1a1a 100%);
+      border-radius: 14px;
+      padding: 22px;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 18px 32px rgba(139, 26, 26, 0.3);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .metric-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top right, rgba(255, 255, 255, 0.22), transparent 55%);
+      pointer-events: none;
+    }
+
+    .metric-title {
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      opacity: 0.9;
+    }
+
+    .metric-list {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    /* Responsive Design */
+    @media (max-width: 900px) {
+      .container {
+        padding: 24px;
+        margin: 0;
+      }
+
+      .analysis-card-header {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .analysis-stats {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .header-content {
+        flex-direction: column;
+      }
+
+      .header-logo {
+        width: 58px;
+        height: 58px;
+        padding: 6px;
+      }
+
+      .header-logo img {
+        width: 44px;
+        height: 44px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Header -->
+  <div class="header">
+    <div class="header-content">
+      <div class="header-logo">
+        <img src="https://i.imgur.com/JWrUAqK.png" alt="Logo Hospital del Móvil">
+      </div>
+      <div>
+        <h1>Hospital del Móvil</h1>
+        <div class="subtitle">Cotizador de Refacciones de Móviles</div>
+      </div>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="container">
+    <!-- Search Section -->
+    <div class="search-section">
+      <h2>🔍 Buscar Cotización</h2>
+      <div class="search-box">
+        <input type="text" id="cotizacionId" placeholder="Ingresa el ID de cotización (ej: COT-001)" />
+        <button onclick="buscar()">🔍 Buscar</button>
+      </div>
+    </div>
+
+    <!-- Output Area -->
+    <div id="output"></div>
+
+    <!-- Analysis Section -->
+    <div id="device-comparison" class="analysis-card hidden">
+      <header class="analysis-card-header">
+        <div class="analysis-card-heading">
+          <span class="analysis-card-kicker">Análisis inicial</span>
+          <h3 class="analysis-card-title">Comparativa contra dispositivos completos</h3>
+        </div>
+        <p class="analysis-card-description">Precios de referencia para dispositivos nuevos y usados obtenidos en México</p>
+      </header>
+      <div class="analysis-card-body">
+        <div class="analysis-stats">
+          <div class="analysis-stat">
+            <span class="analysis-stat-label">Cotizaciones evaluadas</span>
+            <span class="analysis-stat-value" id="analysis-total-quotes">0</span>
+          </div>
+          <div class="analysis-stat">
+            <span class="analysis-stat-label">Ticket promedio refacción</span>
+            <span class="analysis-stat-value" id="analysis-average-quote">N/A</span>
+          </div>
+          <div class="analysis-stat">
+            <span class="analysis-stat-label">Mínimo registrado</span>
+            <span class="analysis-stat-value" id="analysis-min-quote">N/A</span>
+          </div>
+          <div class="analysis-stat">
+            <span class="analysis-stat-label">Máximo registrado</span>
+            <span class="analysis-stat-value" id="analysis-max-quote">N/A</span>
+          </div>
+        </div>
+        <div class="analysis-highlight">
+          <div class="analysis-highlight-title">Referencia más cercana</div>
+          <div class="analysis-highlight-body">
+            <span class="analysis-highlight-value" id="analysis-closest-reference">Sin referencia clara</span>
+            <span class="analysis-highlight-detail" id="analysis-closest-detail">Requiere más datos comparables</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let cotizacionActual = null;
+
+    function toMoney(valor) {
+      if (!Number.isFinite(valor)) return 'N/A';
+      return new Intl.NumberFormat('es-MX', {
+        style: 'currency',
+        currency: 'MXN'
+      }).format(valor);
+    }
+
+    function escaparHtml(texto) {
+      if (!texto) return '';
+      const div = document.createElement('div');
+      div.textContent = texto;
+      return div.innerHTML;
+    }
+
+    async function buscar() {
+      const id = document.getElementById('cotizacionId').value.trim();
+      if (!id) {
+        mostrarError('Ingresa un ID de cotización válido');
+        return;
+      }
+
+      // Mock data for demonstration
+      const mockData = {
+        ID: id,
+        Marca: 'Apple',
+        Modelo: 'iPhone 14',
+        Pieza: 'Pantalla OLED',
+        Fecha: '2025-10-06',
+        Notas: 'Requiere instalación especializada'
+      };
+
+      const mockPlataformas = [
+        {
+          plataforma: 'Amazon',
+          precio: 1200,
+          envio: 150,
+          total: 1350,
+          dias: 7,
+          calificacion: 4.5
+        },
+        {
+          plataforma: 'MercadoLibre',
+          precio: 1100,
+          envio: 100,
+          total: 1200,
+          dias: 5,
+          calificacion: 4.3
+        }
+      ];
+
+      cotizacionActual = mockData;
+      mostrarResultado(mockData, mockPlataformas);
+    }
+
+    function mostrarResultado(cotizacion, plataformas) {
+      const output = document.getElementById('output');
+      const detalle = cotizacion.Pieza || 'Refacción sin especificar';
+      const fecha = cotizacion.Fecha ? new Date(cotizacion.Fecha).toLocaleDateString('es-MX') : '';
+      const identificador = cotizacion?.ID ? String(cotizacion.ID).trim() : '';
+      const notasIniciales = cotizacion?.Notas || '';
+      const piezaTitulo = detalle ? escaparHtml(detalle) : 'Cotización sin título';
+
+      const metaItems = [
+        identificador ? { label: 'Folio de cotización', value: identificador } : null,
+        fecha ? { label: 'Fecha', value: fecha } : null
+      ].filter(Boolean);
+
+      const metaHtml = metaItems.length
+        ? metaItems
+          .map(item => `<div class="result-meta-item"><span class="result-meta-label">${item.label}</span><span class="result-meta-value">${escaparHtml(item.value)}</span></div>`)
+          .join('')
+        : '';
+
+      output.innerHTML = `
+        <article class="result-card">
+          <header class="result-card-header">
+            <h2 class="result-card-title">${piezaTitulo}</h2>
+          </header>
+          ${metaHtml ? `<div class="result-card-meta">${metaHtml}</div>` : ''}
+          ${notasIniciales ? `<div class="result-card-notes"><span class="result-card-notes-label">Notas iniciales</span><p>${escaparHtml(notasIniciales)}</p></div>` : ''}
+        </article>`;
+
+      actualizarComparativaDispositivo(plataformas);
+    }
+
+    function actualizarComparativaDispositivo(plataformas) {
+      const seccion = document.getElementById('device-comparison');
+      if (!seccion) return;
+
+      const totalesValidos = (plataformas || [])
+        .map(item => Number.isFinite(item.total) ? item.total : null)
+        .filter(valor => valor !== null);
+
+      if (!totalesValidos.length) {
+        seccion.classList.add('hidden');
+        return;
+      }
+
+      const promedioRefacciones = totalesValidos.reduce((acc, val) => acc + val, 0) / totalesValidos.length;
+      const minimoRefacciones = Math.min(...totalesValidos);
+      const maximoRefacciones = Math.max(...totalesValidos);
+
+      seccion.classList.remove('hidden');
+
+      const totalEl = document.getElementById('analysis-total-quotes');
+      if (totalEl) totalEl.textContent = totalesValidos.length;
+
+      const promedioEl = document.getElementById('analysis-average-quote');
+      if (promedioEl) promedioEl.textContent = toMoney(promedioRefacciones);
+
+      const minimoEl = document.getElementById('analysis-min-quote');
+      if (minimoEl) minimoEl.textContent = toMoney(minimoRefacciones);
+
+      const maximoEl = document.getElementById('analysis-max-quote');
+      if (maximoEl) maximoEl.textContent = toMoney(maximoRefacciones);
+    }
+
+    function mostrarError(mensaje) {
+      const output = document.getElementById('output');
+      output.innerHTML = `<div class="error">${escaparHtml(mensaje)}</div>`;
+    }
+  </script>
+</body>
+</html>

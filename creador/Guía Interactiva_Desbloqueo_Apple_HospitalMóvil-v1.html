@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" type="image/png" href="https://i.imgur.com/7tuGCcn.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Asistente: Olvidé mi PIN Apple – Hospital del Móvil</title>
+  <meta name="description" content="Guía interactiva paso a paso para desbloquear iPhone/iPad/Mac/Apple Watch por olvido de PIN y para recuperar la contraseña de iCloud (Apple ID). Incluye guardado de progreso.">
+  <style>
+    /* ====== Tipografía & Reset ====== */
+    @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+    :root{
+      --rojo:#B22222;
+      --rojo-osc:#8B1A1A;
+      --gris:#6c757d;
+      --bg:#f4f4f4;
+      --ok:#4CAF50;
+      --info:#2196F3;
+      --alert:#DC3545;
+      --verde-ws:#25D366;
+      --maps:#34A853;
+    }
+    *{box-sizing:border-box}
+    body{
+      font-family:'Roboto',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      margin:0;background:var(--bg);color:#333;line-height:1.55;
+    }
+    a{color:var(--info);text-decoration:none}
+    a:hover{text-decoration:underline}
+    .container{max-width:1200px;margin:20px auto;background:#fff;border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.08);overflow:hidden}
+    header.header{
+      background:linear-gradient(135deg,var(--rojo) 0%,var(--rojo-osc) 100%);
+      color:#fff;display:flex;align-items:center;gap:16px;padding:16px 20px
+    }
+    .header-logo-left{width:60px;height:60px;border-radius:50%;border:3px solid #fff;object-fit:cover;flex-shrink:0}
+    .header-text h1{margin:0;font-size:1.6rem}
+    .header-text .subtitle{margin:2px 0 0;color:#FFE4E1;font-weight:300}
+
+    /* ====== Barra lateral fija de contacto ====== */
+    .side-bar{
+      position:fixed;left:0;top:0;bottom:0;width:72px;
+      background:linear-gradient(135deg,var(--rojo),var(--rojo-osc));
+      display:flex;flex-direction:column;align-items:center;padding:14px 10px;gap:10px;z-index:9999;
+    }
+    .contact-icon{width:45px;height:45px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;text-decoration:none;position:relative;transition:transform .15s ease}
+    .contact-icon:hover{transform:translateY(-2px)}
+    .contact-icon .tooltip{
+      position:absolute;left:52px;top:50%;transform:translateY(-50%);
+      background:#111;color:#fff;font-size:12px;padding:6px 8px;border-radius:6px;opacity:0;pointer-events:none;white-space:nowrap
+    }
+    .contact-icon:hover .tooltip{opacity:1}
+    .whatsapp{background:var(--verde-ws)}
+    .phone{background:var(--alert)}
+    .email{background:var(--gris)}
+    .maps{background:var(--maps)}
+    .google{background:linear-gradient(45deg,#4285F4,#34A853,#FBBC05,#EA4335)}
+    .share{background:var(--rojo)}
+
+    main{padding:24px; margin-left:80px} /* deja espacio para la barra lateral */
+
+    /* ====== Controles de impresión/descarga ====== */
+    .print-controls{background:#f8f9fa;padding:12px;border:1px solid #eaeaea;border-radius:10px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .print-controls h4{margin:0 8px 0 0;color:var(--rojo);font-weight:700}
+    .btn{
+      background:var(--rojo);color:#fff;border:none;border-radius:8px;padding:10px 14px;cursor:pointer;font-weight:600;
+    }
+    .btn.secondary{background:var(--info)}
+    .btn.success{background:var(--ok)}
+    .btn.gray{background:#8892a6}
+    .btn.light{background:#e9ecef;color:#333}
+    .btn:hover{filter:brightness(1.03)}
+
+    /* ====== Wizard ====== */
+    .wizard{display:grid;grid-template-columns:300px 1fr;gap:18px}
+    .steps{border:1px solid #eee;border-radius:10px;overflow:hidden}
+    .steps h3{background:#fafafa;margin:0;padding:12px 14px;border-bottom:1px solid #eee;color:#444}
+    .step-list{list-style:none;margin:0;padding:0}
+    .step-list li{padding:10px 14px;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;gap:8px;font-size:14px}
+    .step-list li.active{background:#fff3f3;border-left:4px solid var(--rojo);padding-left:10px}
+    .step-list li.done{opacity:.7}
+    .content-card{border:1px solid #eee;border-radius:10px;padding:18px;min-height:420px;position:relative}
+    .content-card h2{margin-top:0;color:var(--rojo)}
+    .progress{height:8px;background:#f1f3f5;border-radius:999px;overflow:hidden;margin:8px 0 16px}
+    .progress > div{height:100%;background:linear-gradient(135deg,var(--rojo),var(--rojo-osc));width:0%}
+    .nav-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+    .notice{border-left:4px solid var(--info);background:#e3f2fd;color:#1565c0;padding:10px 12px;border-radius:6px;margin:10px 0}
+    .danger{border-left:4px solid var(--alert);background:#fdecec;color:#9c1e1e;padding:10px 12px;border-radius:6px;margin:10px 0}
+    .success{border-left:4px solid var(--ok);background:#e8f5e8;color:#2e7d32;padding:10px 12px;border-radius:6px;margin:10px 0}
+    .muted{color:#666;font-size:13px}
+
+    .checklist{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .check{background:#f8f9fa;border:1px solid #eee;border-radius:8px;padding:10px 12px}
+    label{display:block;margin:6px 0 4px}
+    input[type=text],input[type=number],input[type=password],input[type=email],select{
+      width:100%;padding:10px;border:1px solid #ddd;border-radius:8px
+    }
+    .hr{height:1px;background:#efefef;margin:14px 0}
+
+    /* ====== Footer ====== */
+    footer{margin:22px 0 8px;color:#444}
+    .footer-card{
+      background:linear-gradient(135deg,var(--rojo) 0%,var(--rojo-osc) 100%);
+      color:#fff;padding:16px;border-radius:10px
+    }
+    .footer-card small{color:#FFE4E1}
+
+    @media(max-width:980px){
+      .wizard{grid-template-columns:1fr}
+      .steps{order:2}
+      .content-card{order:1}
+    }
+
+    /* Print */
+    @media print{
+      .no-print,.side-bar{display:none!important}
+      main{margin-left:0}
+      .content-card{min-height:auto}
+    }
+  </style>
+</head>
+<body>
+  <!-- ====== Barra lateral de contacto ====== -->
+  ...existing code...
+</body>
+</html>
