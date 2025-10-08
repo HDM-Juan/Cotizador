@@ -335,4 +335,220 @@ router.get('/test', (req, res) => {
   });
 });
 
+// Nueva ruta POST para búsqueda (compatible con el frontend)
+router.post('/buscar', async (req, res) => {
+  const { termino, sheetId } = req.body;
+  
+  if (!termino) {
+    return res.status(400).json({ 
+      success: false, 
+      error: 'El parámetro "termino" es requerido' 
+    });
+  }
+
+  try {
+    const spreadsheetId = sheetId || SPREADSHEET_ID;
+    const range = "'Cotización'!A:Z";
+
+    const response = await sheets.spreadsheets.values.get({
+      spreadsheetId,
+      range,
+    });
+
+    const rows = response.data?.values || [];
+    if (!rows.length) {
+      return res.json({ 
+        success: false, 
+        error: 'No se encontraron datos en la hoja' 
+      });
+    }
+
+    const headers = rows[0];
+    const dataRows = rows.slice(1);
+
+    // Buscar por ID exacto o términos en el nombre de la pieza
+    const cotizacionEncontrada = dataRows.find(row => 
+      row[0] === termino || // Búsqueda por ID exacto
+      (row[3] && row[3].toLowerCase().includes(termino.toLowerCase())) || // Búsqueda por pieza
+      (row[1] && row[1].toLowerCase().includes(termino.toLowerCase())) || // Búsqueda por marca
+      (row[2] && row[2].toLowerCase().includes(termino.toLowerCase()))    // Búsqueda por modelo
+    );
+
+    if (!cotizacionEncontrada) {
+      return res.json({ 
+        success: false, 
+        error: 'No se encontró cotización con ese término' 
+      });
+    }
+
+    // Convertir a objeto usando los headers
+    const cotizacionObj = {};
+    headers.forEach((header, index) => {
+      cotizacionObj[header] = cotizacionEncontrada[index] || '';
+    });
+
+    // Procesar y formatear los datos para el frontend
+    const datosFormateados = formatearDatosParaFrontend(cotizacionObj);
+    
+    // Registrar consulta en la base de datos
+    await registrarConsulta(termino, 'busqueda', JSON.stringify(datosFormateados));
+
+    return res.json({ 
+      success: true, 
+      datos: datosFormateados 
+    });
+
+  } catch (error) {
+    console.error('Error en búsqueda:', error);
+    return res.status(500).json({ 
+      success: false, 
+      error: 'Error interno del servidor: ' + error.message 
+    });
+  }
+});
+
+// Nueva ruta POST para guardar cotizaciones
+router.post('/guardar-cotizacion', async (req, res) => {
+  const { cotizacion, sheetId } = req.body;
+  
+  if (!cotizacion) {
+    return res.status(400).json({ 
+      success: false, 
+      error: 'Los datos de cotización son requeridos' 
+    });
+  }
+
+  try {
+    const spreadsheetId = sheetId || SPREADSHEET_ID;
+    const range = "'ResultadosCotizador'!A:Z";
+
+    // Crear fila con los datos de la cotización
+    const fecha = new Date().toLocaleDateString('es-MX');
+    const hora = new Date().toLocaleTimeString('es-MX');
+    
+    const newRow = [
+      cotizacion.id || `COT-${Date.now()}`,
+      fecha,
+      hora,
+      cotizacion.nombre || '',
+      cotizacion.precio || '',
+      cotizacion.tiempo || '',
+      cotizacion.notas || '',
+      cotizacion.vigencia || '',
+      cotizacion.condiciones || '',
+      cotizacion.opcionUtilizada || '',
+      cotizacion.estadoEnvio || 'no-enviado',
+      cotizacion.fechaEnvio || '',
+      cotizacion.medioEnvio || '',
+      cotizacion.datosEnvio || '',
+      cotizacion.respuestaCliente || 'pendiente',
+      cotizacion.modificaciones || '',
+      JSON.stringify(cotizacion) // Backup completo en JSON
+    ];
+
+    const response = await sheets.spreadsheets.values.append({
+      spreadsheetId,
+      range,
+      valueInputOption: 'USER_ENTERED',
+      requestBody: {
+        values: [newRow]
+      }
+    });
+
+    // Registrar en base de datos
+    await registrarConsulta(cotizacion.id, 'guardado', JSON.stringify(cotizacion));
+
+    return res.json({ 
+      success: true, 
+      message: 'Cotización guardada exitosamente',
+      row: response.data.updates.updatedRows 
+    });
+
+  } catch (error) {
+    console.error('Error guardando cotización:', error);
+    return res.status(500).json({ 
+      success: false, 
+      error: 'Error guardando cotización: ' + error.message 
+    });
+  }
+});
+
+// Función para formatear datos del sheet para el frontend
+function formatearDatosParaFrontend(cotizacionObj) {
+  return {
+    cotizacion: {
+      id: cotizacionObj['ID'] || '',
+      pieza: cotizacionObj['Pieza'] || '',
+      variante1: cotizacionObj['Variante1'] || '',
+      variante2: cotizacionObj['Variante2'] || '',
+      modelo: cotizacionObj['Modelo'] || '',
+      marca: cotizacionObj['Marca'] || '',
+      fecha: cotizacionObj['Fecha'] || new Date().toLocaleDateString('es-MX'),
+      notas: cotizacionObj['Notas'] || ''
+    },
+    plataformas: [
+      {
+        plataforma: 'Amazon',
+        precio: parseFloat(cotizacionObj['Amazon_Precio'] || '0'),
+        envio: parseFloat(cotizacionObj['Amazon_Envio'] || '0'),
+        impuestos: parseFloat(cotizacionObj['Amazon_Impuestos'] || '0'),
+        total: parseFloat(cotizacionObj['Amazon_Precio'] || '0') + 
+               parseFloat(cotizacionObj['Amazon_Envio'] || '0') + 
+               parseFloat(cotizacionObj['Amazon_Impuestos'] || '0'),
+        tiempoEntrega: parseInt(cotizacionObj['Amazon_Tiempo'] || '0'),
+        calificacion: parseFloat(cotizacionObj['Amazon_Calificacion'] || '0'),
+        enlace: cotizacionObj['Amazon_URL'] || '#'
+      },
+      {
+        plataforma: 'MercadoLibre',
+        precio: parseFloat(cotizacionObj['ML_Precio'] || '0'),
+        envio: parseFloat(cotizacionObj['ML_Envio'] || '0'),
+        impuestos: parseFloat(cotizacionObj['ML_Impuestos'] || '0'),
+        total: parseFloat(cotizacionObj['ML_Precio'] || '0') + 
+               parseFloat(cotizacionObj['ML_Envio'] || '0') + 
+               parseFloat(cotizacionObj['ML_Impuestos'] || '0'),
+        tiempoEntrega: parseInt(cotizacionObj['ML_Tiempo'] || '0'),
+        calificacion: parseFloat(cotizacionObj['ML_Calificacion'] || '0'),
+        enlace: cotizacionObj['ML_URL'] || '#'
+      },
+      {
+        plataforma: 'AliExpress',
+        precio: parseFloat(cotizacionObj['AliExpress_Precio'] || '0'),
+        envio: parseFloat(cotizacionObj['AliExpress_Envio'] || '0'),
+        impuestos: parseFloat(cotizacionObj['AliExpress_Impuestos'] || '0'),
+        total: parseFloat(cotizacionObj['AliExpress_Precio'] || '0') + 
+               parseFloat(cotizacionObj['AliExpress_Envio'] || '0') + 
+               parseFloat(cotizacionObj['AliExpress_Impuestos'] || '0'),
+        tiempoEntrega: parseInt(cotizacionObj['AliExpress_Tiempo'] || '0'),
+        calificacion: parseFloat(cotizacionObj['AliExpress_Calificacion'] || '0'),
+        enlace: cotizacionObj['AliExpress_URL'] || '#'
+      },
+      {
+        plataforma: 'eBay',
+        precio: parseFloat(cotizacionObj['eBay_Precio'] || '0'),
+        envio: parseFloat(cotizacionObj['eBay_Envio'] || '0'),
+        impuestos: parseFloat(cotizacionObj['eBay_Impuestos'] || '0'),
+        total: parseFloat(cotizacionObj['eBay_Precio'] || '0') + 
+               parseFloat(cotizacionObj['eBay_Envio'] || '0') + 
+               parseFloat(cotizacionObj['eBay_Impuestos'] || '0'),
+        tiempoEntrega: parseInt(cotizacionObj['eBay_Tiempo'] || '0'),
+        calificacion: parseFloat(cotizacionObj['eBay_Calificacion'] || '0'),
+        enlace: cotizacionObj['eBay_URL'] || '#'
+      }
+    ].filter(plataforma => plataforma.precio > 0), // Solo incluir plataformas con precio
+    dispositivosCompletos: {
+      usados: {
+        min: parseFloat(cotizacionObj['Dispositivo_Usado_Min'] || '8500'),
+        promedio: parseFloat(cotizacionObj['Dispositivo_Usado_Promedio'] || '12000'),
+        max: parseFloat(cotizacionObj['Dispositivo_Usado_Max'] || '15500')
+      },
+      nuevos: {
+        min: parseFloat(cotizacionObj['Dispositivo_Nuevo_Min'] || '18000'),
+        promedio: parseFloat(cotizacionObj['Dispositivo_Nuevo_Promedio'] || '24000'),
+        max: parseFloat(cotizacionObj['Dispositivo_Nuevo_Max'] || '28000')
+      }
+    }
+  };
+}
+
 module.exports = router;

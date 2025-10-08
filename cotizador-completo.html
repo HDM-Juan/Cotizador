@@ -776,8 +776,10 @@
     let datosActuales = null;
     let chartInstance = null;
 
-    // URLs y configuración
-    const GOOGLE_SHEETS_URL = 'https://docs.google.com/spreadsheets/d/1PFBCQqju5ZQFZz1WwRNSNmjSG9_9_2XVBwNcSPUS-SI/edit?gid=0#gid=0';
+    // Configuración de Google Sheets
+    const GOOGLE_SHEETS_ID = '1PFBCQqju5ZQFZz1WwRNSNmjSG9_9_2XVBwNcSPUS-SI';
+    const GOOGLE_SHEETS_URL = `https://docs.google.com/spreadsheets/d/${GOOGLE_SHEETS_ID}/edit?gid=0#gid=0`;
+    const API_BASE_URL = '/api'; // Usar nuestro backend local
     
     // Colores por plataforma
     const PLATFORM_COLORS = {
@@ -798,11 +800,76 @@
       mostrarCargando();
 
       try {
-        // Simular datos mientras implementamos las APIs reales
-        const datos = await simularBusqueda(searchValue);
-        mostrarResultados(datos);
+        // Buscar en Google Sheets usando nuestro backend
+        const datos = await buscarEnGoogleSheets(searchValue);
+        if (datos) {
+          mostrarResultados(datos);
+        } else {
+          // Si no encuentra datos reales, usar simulación temporal
+          const datosSimulados = await simularBusqueda(searchValue);
+          mostrarResultados(datosSimulados);
+        }
       } catch (error) {
-        mostrarError('Error al buscar la cotización: ' + error.message);
+        console.error('Error en búsqueda:', error);
+        // En caso de error, usar datos simulados como fallback
+        try {
+          const datosSimulados = await simularBusqueda(searchValue);
+          mostrarResultados(datosSimulados);
+        } catch (fallbackError) {
+          mostrarError('Error al buscar la cotización: ' + error.message);
+        }
+      }
+    }
+
+    // Función para buscar en Google Sheets
+    async function buscarEnGoogleSheets(termino) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/buscar`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ 
+            termino: termino,
+            sheetId: GOOGLE_SHEETS_ID
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const data = await response.json();
+        return data.success ? data.datos : null;
+      } catch (error) {
+        console.error('Error conectando con Google Sheets:', error);
+        return null; // Retornar null para activar el fallback
+      }
+    }
+
+    // Función para guardar cotización en Google Sheets
+    async function guardarCotizacionEnSheets(datosCotizacion) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/guardar-cotizacion`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ 
+            cotizacion: datosCotizacion,
+            sheetId: GOOGLE_SHEETS_ID
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const result = await response.json();
+        return result.success;
+      } catch (error) {
+        console.error('Error guardando en Google Sheets:', error);
+        return false;
       }
     }
 
@@ -2108,8 +2175,81 @@
       alert('Exportación a JPG en desarrollo');
     }
 
-    function guardarCotizacion(cotizacionId) {
-      alert('Función de guardado en desarrollo');
+    async function guardarCotizacion(cotizacionId) {
+      try {
+        // Mostrar indicador de carga
+        const originalText = event.target.textContent;
+        event.target.textContent = '💾 Guardando...';
+        event.target.disabled = true;
+
+        // Extraer datos de la cotización
+        const datosCotizacion = extraerDatosCotizacion(cotizacionId);
+        
+        // Intentar guardar en Google Sheets
+        const guardadoExitoso = await guardarCotizacionEnSheets(datosCotizacion);
+        
+        if (guardadoExitoso) {
+          alert('✅ Cotización guardada exitosamente en Google Sheets');
+          
+          // Marcar visualmente como guardada
+          const cotizacionCard = document.getElementById(cotizacionId);
+          cotizacionCard.style.borderLeft = '4px solid #10b981';
+          
+          // Agregar indicador de guardado
+          const header = cotizacionCard.querySelector('.cotizacion-header');
+          let savedIndicator = header.querySelector('.saved-indicator');
+          if (!savedIndicator) {
+            savedIndicator = document.createElement('div');
+            savedIndicator.className = 'saved-indicator';
+            savedIndicator.innerHTML = '✅ Guardado';
+            savedIndicator.style.cssText = `
+              position: absolute;
+              top: 10px;
+              right: 10px;
+              background: #10b981;
+              color: white;
+              padding: 4px 8px;
+              border-radius: 4px;
+              font-size: 12px;
+              font-weight: bold;
+            `;
+            header.appendChild(savedIndicator);
+          }
+          
+        } else {
+          alert('⚠️ Error al guardar en Google Sheets. Se guardó localmente como respaldo.');
+          
+          // Guardar localmente como fallback
+          const datosLocalStorage = JSON.parse(localStorage.getItem('cotizaciones_respaldo') || '[]');
+          datosLocalStorage.push({
+            id: cotizacionId,
+            fecha: new Date().toISOString(),
+            datos: datosCotizacion
+          });
+          localStorage.setItem('cotizaciones_respaldo', JSON.stringify(datosLocalStorage));
+        }
+
+      } catch (error) {
+        console.error('Error al guardar cotización:', error);
+        alert('❌ Error al guardar cotización: ' + error.message);
+        
+        // Guardar localmente como fallback de emergencia
+        try {
+          const datosEmergencia = extraerDatosCotizacion(cotizacionId);
+          localStorage.setItem(`cotizacion_emergencia_${cotizacionId}`, JSON.stringify({
+            fecha: new Date().toISOString(),
+            datos: datosEmergencia
+          }));
+          alert('💾 Cotización guardada localmente como respaldo de emergencia');
+        } catch (localError) {
+          console.error('Error en respaldo local:', localError);
+        }
+        
+      } finally {
+        // Restaurar botón
+        event.target.textContent = originalText;
+        event.target.disabled = false;
+      }
     }
 
     function borrarCotizacion(cotizacionId) {
